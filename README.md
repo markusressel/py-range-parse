@@ -65,6 +65,10 @@ A `float` `Range` includes every possible `float` value between the _start_ and 
 
 * `[-2.2 .. 5.123]`
 * `[-2.0 .. 5]`
+* `[1e3 .. 2.5e3]`
+
+Write a space before a value that starts with a decimal point: `[1 .. .5]`. `[1...5]` raises `ValueError`, because it
+could also mean 1 to 5.
 
 ### Infinity
 
