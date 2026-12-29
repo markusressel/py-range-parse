@@ -66,7 +66,7 @@ setup(
     author='Markus Ressel',
     author_email='mail@markusressel.de',
     url='https://github.com/markusressel/py-range-parse',
-    packages=find_packages(),
+    packages=find_packages(exclude=["tests", "tests.*"]),
     classifiers=[
         'License :: OSI Approved :: MIT License',
         'Programming Language :: Python :: 3',
