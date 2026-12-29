@@ -101,7 +101,7 @@ class Range:
         else:
             other = int(other)
 
-        return self.start > other
+        return self.start > other if self.start_inclusive else self.start >= other
 
     def __lt__(self, other):
         if self.is_float:
@@ -109,7 +109,7 @@ class Range:
         else:
             other = int(other)
 
-        return self.end < other
+        return self.end < other if self.end_inclusive else self.end <= other
 
     def __str__(self):
         start, end = self.start, self.end
