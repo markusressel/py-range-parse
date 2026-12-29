@@ -21,7 +21,7 @@
 
 from setuptools import setup, find_packages
 
-VERSION_NUMBER = "1.0.6"
+VERSION_NUMBER = "1.1.0"
 
 
 def readme_type() -> str:
