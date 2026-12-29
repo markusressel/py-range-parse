@@ -1,0 +1,13 @@
+# Releases with releasekit, the maintainer's release tool (see RELEASING.md): `releasekit release publish X.Y.Z` creates the GitHub
+# release, which creates the tag vX.Y.Z. The tag starts the workflow that publishes the package to PyPI.
+
+[project]
+default_branch = "master"
+tag = "v{version}"
+
+[release]
+commit_message = "Release {version}"
+version_files = [{ path = "setup.py", pattern = '^VERSION_NUMBER = "(.*)"$' }]
+# publish waits for the upload to PyPI
+workflow = "python_publish.yaml"
+install = "**Install or update:** `pip install --upgrade py-range-parse=={version}`"
