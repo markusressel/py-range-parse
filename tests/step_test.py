@@ -1,4 +1,7 @@
+import math
 import unittest
+from decimal import Decimal
+from fractions import Fraction
 
 from py_range_parse import Range, parse_range
 
@@ -50,3 +53,40 @@ class StepTest(unittest.TestCase):
             Range(1, 5.0, step=2)
         with self.assertRaises(ValueError):
             Range(1, 5, step=0.5)
+
+    def test_number_types(self):
+        for text in ("[-5,-2..4]", "[4,1..-5]", "]-5,-2..4[", "[1,3..9]"):
+            values = parse_range(text)
+            for n in range(-6, 11):
+                with self.subTest(text=text, value=n):
+                    self.assertEqual(float(n) in values, n in values)
+                    self.assertEqual(Decimal(n) in values, n in values)
+                    self.assertEqual(Fraction(n) in values, n in values)
+                    self.assertNotIn(n + 0.5, values)
+                    self.assertNotIn(n + Decimal("0.5"), values)
+        self.assertIn(Decimal(-5), parse_range("[-5,-2..4]"))
+        self.assertIn(Decimal(10 ** 40), parse_range("[0,2..{}]".format(10 ** 40)))
+        self.assertNotIn(math.inf, parse_range("[1,3..9]"))
+        self.assertNotIn(math.nan, parse_range("[1,3..9]"))
+
+    def test_comparison(self):
+        for text in ("[1,3..9]", "[9,7..1]"):
+            with self.subTest(text=text):
+                values = parse_range(text)
+                self.assertTrue(0.5 < values)
+                self.assertTrue(9.5 > values)
+                # a value in a gap is not in the range, but neither below nor above it
+                for gap in (2, 2.5):
+                    self.assertNotIn(gap, values)
+                    self.assertFalse(gap < values)
+                    self.assertFalse(gap > values)
+
+    def test_comparison_with_unreached_bounds(self):
+        # the first and last number in the range count, not the bounds
+        for text, first, last in (("[1,3..10]", 1, 9), ("[10,7..0]", 1, 10),
+                                  ("]1,3..9]", 3, 9), ("[1,3..9[", 1, 7), ("]-5,-2..4[", -2, 1)):
+            values = parse_range(text)
+            for n in range(-6, 12):
+                with self.subTest(text=text, value=n):
+                    self.assertEqual(n < values, n < first)
+                    self.assertEqual(n > values, n > last)

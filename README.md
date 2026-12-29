@@ -111,6 +111,9 @@ False
 True
 ```
 
+A value is above a range if it is greater than every value in it, and below if it is less than every value in it.
+Excluded borders and steps count: `5` is above `[0 .. 5[`, and `10` is above `[1, 3 .. 10]`, which ends at 9.
+
 ### Equality
 
 You can compare equality of two `Range` instances using the `==` operator.
