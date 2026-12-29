@@ -87,8 +87,11 @@ class Range:
         in_end = self.end_comparison_operator(item, self.end)
         if not (in_start and in_end):
             return False
-        # With a step of 1, this only rejects values with a fractional part.
-        return self.is_float or item % self._step == self._offset
+        if self.is_float:
+            return True
+        # Decimal rounds its % and gives it the sign of the value, so only use it on an int.
+        whole = int(item)
+        return whole == item and whole % self._step == self._offset
 
     def __eq__(self, other):
         if not isinstance(other, Range):
