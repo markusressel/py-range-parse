@@ -24,8 +24,20 @@ class Range:
         start: Union[float, int],
         end: Union[float, int],
         start_inclusive: bool = True,
-        end_inclusive: bool = True
+        end_inclusive: bool = True,
+        step: Optional[int] = None
     ):
+        self._step = 1
+        self._offset = 0
+        if step is not None:
+            if not all(isinstance(n, int) for n in (start, end, step)):
+                raise ValueError("Stepped ranges require integers")
+            if step == 0 or (end - start) * step < 0:
+                raise ValueError("The step must be nonzero and point toward the end")
+            # Keep the original alignment even if the lower bound is not a member.
+            self._step = abs(step)
+            self._offset = start % self._step
+
         if start > end:
             self.start = end
             self.end = start
@@ -69,7 +81,7 @@ class Range:
             item = int(item)
         in_start = self.start_comparison_operator(self.start, item)
         in_end = self.end_comparison_operator(item, self.end)
-        return in_start and in_end
+        return in_start and in_end and (self._step == 1 or item % self._step == self._offset)
 
     def __eq__(self, other):
         if not isinstance(other, Range):
@@ -79,6 +91,8 @@ class Range:
                 self.end == other.end and
                 self.start_inclusive == other.start_inclusive and
                 self.end_inclusive == other.end_inclusive and
+                self._step == other._step and
+                self._offset == other._offset and
                 self.is_float == other.is_float)
 
     def __gt__(self, other):
@@ -98,11 +112,21 @@ class Range:
         return self.end < other
 
     def __str__(self):
-        result = RANGE_START_INCLUSIVE if self.start_inclusive else RANGE_START_EXCLUSIVE
-        result += str(self.start)
-        result += RANGE_INDICATOR
-        result += str(self.end)
-        result += RANGE_END_INCLUSIVE if self.start_inclusive else RANGE_END_EXCLUSIVE
+        start, end = self.start, self.end
+        left, right = self.start_inclusive, self.end_inclusive
+        step = self._step
+        if step != 1 and start % step != self._offset:
+            # Only the upper bound can anchor this progression.
+            start, end = end, start
+            left, right = right, left
+            step = -step
+
+        result = RANGE_START_INCLUSIVE if left else RANGE_START_EXCLUSIVE
+        result += str(start)
+        if step != 1:
+            result += "," + str(start + step)
+        result += RANGE_INDICATOR + str(end)
+        result += RANGE_END_INCLUSIVE if right else RANGE_END_EXCLUSIVE
         return result
 
 
@@ -148,6 +172,10 @@ def parse_range(text: str) -> Optional[Range]:
 
     segment = text[1:-1]
     start, end = segment.split(RANGE_INDICATOR)
+    if "," in start:
+        first, second = map(int, start.split(","))
+        return Range(first, int(end), start_inclusive, end_inclusive, step=second - first)
+
     start = _parse_value(start)
     end = _parse_value(end)
 
