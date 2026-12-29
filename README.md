@@ -38,8 +38,26 @@ If both the _start_ and _end_ value are of type `int`, the resulting `Range` wil
 * `[-2 .. 5]`
 * `[10 .. 1]`
 
-If the _end_ value is bigger than the _start_ value the resulting range will automatically be inverted. Therefore `range.start <= range.end` is **always** `True` in a `Range`.
+If the _start_ value is bigger than the _end_ value the resulting range will automatically be inverted. Therefore `range.start <= range.end` is **always** `True` in a `Range`.
 
+### Stepped integer ranges
+
+Give the first two integers to set the step. For example, `[1, 3 .. 9]`
+uses a step of `3 - 1 = 2` and contains 1, 3, 5, 7 and 9.
+
+```python
+odds = parse_range("[1, 3 .. 9]")
+assert 5 in odds
+assert 6 not in odds
+assert odds == Range(1, 9, step=2)
+```
+
+The first value sets the alignment, even when its bracket excludes it.
+`[10, 7 .. 0]` contains 10, 7, 4 and 1. The sequence stops before 0
+because a step of -3 never reaches it. `]10, 7 .. 0]` also excludes 10.
+
+The three values must be integers. A zero step or a step that moves away
+from the end raises `ValueError`.
 
 ### `float` ranges
 
@@ -102,6 +120,7 @@ For two ranges to be equal they have to have the same
 * start inclusion
 * end inclusion
 * type (`int` or `float`)
+* step size and alignment for stepped ranges
 
 ```python
 > from py_range_parse import parse_range
