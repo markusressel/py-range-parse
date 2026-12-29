@@ -1,7 +1,8 @@
 import math
 import operator
 import re
-from numbers import Number
+from decimal import Decimal
+from numbers import Integral, Number
 from typing import Any, Optional, Union
 
 RANGE_START_INCLUSIVE = "["
@@ -11,7 +12,7 @@ RANGE_END_EXCLUSIVE = "["
 
 RANGE_INDICATOR = ".."
 
-FLOAT_INDICATOR = "."
+INTEGER_PATTERN = re.compile(r"[+-]?\d+(_\d+)*")
 
 
 class Range:
@@ -28,11 +29,13 @@ class Range:
         end_inclusive: bool = True,
         step: Optional[int] = None
     ):
+        start, end = self._to_bound(start), self._to_bound(end)
         self._step = 1
         self._offset = 0
         if step is not None:
-            if not all(isinstance(n, int) for n in (start, end, step)):
+            if not all(isinstance(n, Integral) for n in (start, end, step)):
                 raise ValueError("Stepped ranges require integers")
+            step = int(step)
             if step == 0 or (end - start) * step < 0:
                 raise ValueError("The step must be nonzero and point toward the end")
             # Keep the original alignment even if the lower bound is not a member.
@@ -58,14 +61,30 @@ class Range:
             self.end = float(self.end)
             self.is_float = True
 
-    def _to_number(self, value: Any) -> Any:
+    @staticmethod
+    def _to_bound(value: Any) -> Union[int, float]:
+        """
+        Any integer type (e.g. of numpy) becomes an int, any other number (e.g. a Decimal) a float.
+        """
+        if not isinstance(value, Number):
+            raise TypeError("The bounds of a range must be numbers, not {!r}".format(value))
+        value = int(value) if isinstance(value, Integral) else float(value)
+        if value != value:
+            raise ValueError("NaN can't be a bound of a range")
+        return value
+
+    @staticmethod
+    def _to_number(value: Any) -> Any:
         """
         Numbers are compared as they are: converting them to the type of the range would cut off
-        decimals and fail for infinity. Anything else, e.g. a str, is converted.
+        decimals and fail for infinity. Text is read like the bounds of a range.
         """
-        if isinstance(value, Number):
-            return value
-        return float(value) if self.is_float else int(value)
+        if isinstance(value, str):
+            return _parse_value(value.strip())
+        if isinstance(value, Decimal) and value.is_nan():
+            # comparing a Decimal NaN raises an error, unlike a float NaN
+            return math.nan
+        return value if isinstance(value, Number) else float(value)
 
     @property
     def start_comparison_operator(self) -> operator:
@@ -143,15 +162,12 @@ class Range:
 
 
 def _parse_value(value: str) -> Union[int, float]:
-    if "inf" in value or "∞" in value:
-        result = math.inf
-        if value.startswith("-"):
-            result = -result
-    elif FLOAT_INDICATOR in value:
-        result = float(value)
-    else:
-        result = int(value)
+    if INTEGER_PATTERN.fullmatch(value):
+        return int(value)
 
+    result = float(value.replace("∞", "inf"))
+    if math.isinf(result) and not re.search("inf|∞", value, re.IGNORECASE):
+        raise ValueError("Number is too large: {}".format(value))
     return result
 
 
@@ -166,6 +182,10 @@ def parse_range(text: str) -> Optional[Range]:
     """
     if text is None:
         return None
+
+    # "1...5" could mean 1 to 5 or 1 to .5
+    if "..." in text:
+        raise ValueError("Use two dots between the values, and a space before a decimal point: {}".format(text))
 
     # remove any whitespace
     text = re.sub(r"\s+", "", text, flags=re.UNICODE)
@@ -182,13 +202,22 @@ def parse_range(text: str) -> Optional[Range]:
     start_inclusive = text[0] == RANGE_START_INCLUSIVE
     end_inclusive = text[-1] == RANGE_END_INCLUSIVE
 
-    segment = text[1:-1]
-    start, end = segment.split(RANGE_INDICATOR)
-    if "," in start:
-        first, second = map(int, start.split(","))
-        return Range(first, int(end), start_inclusive, end_inclusive, step=second - first)
+    parts = text[1:-1].split(RANGE_INDICATOR)
+    if len(parts) != 2:
+        raise ValueError("Expected two values separated by '{}': {}".format(RANGE_INDICATOR, text))
 
-    start = _parse_value(start)
-    end = _parse_value(end)
+    try:
+        values = [_parse_value(value) for value in parts[0].split(",")]
+        end = _parse_value(parts[1])
+    except ValueError as e:
+        raise ValueError("Invalid value in {}: {}".format(text, e)) from e
 
-    return Range(start, end, start_inclusive, end_inclusive)
+    if len(values) > 2:
+        raise ValueError("Expected at most two values before '{}': {}".format(RANGE_INDICATOR, text))
+    step = None
+    if len(values) == 2:
+        if not all(isinstance(value, int) for value in (*values, end)):
+            raise ValueError("Stepped ranges require integers: {}".format(text))
+        step = values[1] - values[0]
+
+    return Range(values[0], end, start_inclusive, end_inclusive, step)
