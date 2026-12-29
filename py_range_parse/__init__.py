@@ -107,21 +107,21 @@ class Range:
 
     def __gt__(self, other):
         other = self._to_number(other)
-        if self.start_inclusive:
-            return self.start > other
         if self.is_float:
-            return self.start >= other
-        # the first integer after the excluded start
-        return self.start + 1 > other
+            return self.start > other if self.start_inclusive else self.start >= other
+        # the first integer in the range
+        first = self.start if self.start_inclusive else self.start + 1
+        first += (self._offset - first) % self._step
+        return first > other
 
     def __lt__(self, other):
         other = self._to_number(other)
-        if self.end_inclusive:
-            return self.end < other
         if self.is_float:
-            return self.end <= other
-        # the last integer before the excluded end
-        return self.end - 1 < other
+            return self.end < other if self.end_inclusive else self.end <= other
+        # the last integer in the range
+        last = self.end if self.end_inclusive else self.end - 1
+        last -= (last - self._offset) % self._step
+        return last < other
 
     def __str__(self):
         start, end = self.start, self.end

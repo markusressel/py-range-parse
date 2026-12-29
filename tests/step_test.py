@@ -80,3 +80,13 @@ class StepTest(unittest.TestCase):
                     self.assertNotIn(gap, values)
                     self.assertFalse(gap < values)
                     self.assertFalse(gap > values)
+
+    def test_comparison_with_unreached_bounds(self):
+        # the first and last number in the range count, not the bounds
+        for text, first, last in (("[1,3..10]", 1, 9), ("[10,7..0]", 1, 10),
+                                  ("]1,3..9]", 3, 9), ("[1,3..9[", 1, 7), ("]-5,-2..4[", -2, 1)):
+            values = parse_range(text)
+            for n in range(-6, 12):
+                with self.subTest(text=text, value=n):
+                    self.assertEqual(n < values, n < first)
+                    self.assertEqual(n > values, n > last)
