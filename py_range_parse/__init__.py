@@ -1,7 +1,8 @@
 import math
 import operator
 import re
-from typing import Optional, Union
+from numbers import Number
+from typing import Any, Optional, Union
 
 RANGE_START_INCLUSIVE = "["
 RANGE_START_EXCLUSIVE = "]"
@@ -57,6 +58,15 @@ class Range:
             self.end = float(self.end)
             self.is_float = True
 
+    def _to_number(self, value: Any) -> Any:
+        """
+        Numbers are compared as they are: converting them to the type of the range would cut off
+        decimals and fail for infinity. Anything else, e.g. a str, is converted.
+        """
+        if isinstance(value, Number):
+            return value
+        return float(value) if self.is_float else int(value)
+
     @property
     def start_comparison_operator(self) -> operator:
         if self.start_inclusive:
@@ -72,16 +82,13 @@ class Range:
             return operator.lt
 
     def __contains__(self, item: Union[int, float]) -> bool:
-        if not self.is_float and isinstance(item, float) and not item.is_integer():
-            return False
-
-        if self.is_float:
-            item = float(item)
-        else:
-            item = int(item)
+        item = self._to_number(item)
         in_start = self.start_comparison_operator(self.start, item)
         in_end = self.end_comparison_operator(item, self.end)
-        return in_start and in_end and (self._step == 1 or item % self._step == self._offset)
+        if not (in_start and in_end):
+            return False
+        # With a step of 1, this only rejects values with a fractional part.
+        return self.is_float or item % self._step == self._offset
 
     def __eq__(self, other):
         if not isinstance(other, Range):
@@ -96,20 +103,22 @@ class Range:
                 self.is_float == other.is_float)
 
     def __gt__(self, other):
+        other = self._to_number(other)
+        if self.start_inclusive:
+            return self.start > other
         if self.is_float:
-            other = float(other)
-        else:
-            other = int(other)
-
-        return self.start > other if self.start_inclusive else self.start >= other
+            return self.start >= other
+        # the first integer after the excluded start
+        return self.start + 1 > other
 
     def __lt__(self, other):
+        other = self._to_number(other)
+        if self.end_inclusive:
+            return self.end < other
         if self.is_float:
-            other = float(other)
-        else:
-            other = int(other)
-
-        return self.end < other if self.end_inclusive else self.end <= other
+            return self.end <= other
+        # the last integer before the excluded end
+        return self.end - 1 < other
 
     def __str__(self):
         start, end = self.start, self.end

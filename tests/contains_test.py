@@ -1,5 +1,7 @@
 import math
 import unittest
+from decimal import Decimal
+from fractions import Fraction
 
 from py_range_parse import Range
 
@@ -97,3 +99,14 @@ class ContainsTest(unittest.TestCase):
         self.assertIn(0, float_range)
         self.assertIn(5, float_range)
         self.assertNotIn(6, float_range)
+
+    def test_contains_int_range_fractional_types(self):
+        int_range = Range(0, 5)
+        for value in (Decimal("2.5"), Decimal("5.5"), Fraction(5, 2), Fraction(-1, 2)):
+            with self.subTest(value=value):
+                self.assertNotIn(value, int_range)
+        self.assertIn(Decimal("5.0"), int_range)
+        self.assertIn(Fraction(4, 2), int_range)
+        self.assertNotIn(math.inf, int_range)
+        self.assertNotIn(math.nan, int_range)
+        self.assertIn("3", int_range)
